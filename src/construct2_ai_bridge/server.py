@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from . import __version__
 from .project_reader import MAX_XML_BYTES, ProjectReadError, _parse_xml, inspect_project, load_project
@@ -20,6 +20,39 @@ from .coordination import CoordinationError, CoordinationStore
 from .relay import AIRequestError, AIRequestStore
 
 app = FastAPI(title="Construct 2 AI Bridge", version=__version__)
+
+
+# Loopback binding alone does not stop DNS rebinding: a malicious web page can
+# point its own hostname at 127.0.0.1 and then call this API as same-origin.
+# Rejecting any Host header that is not a loopback name blocks that attack.
+ALLOWED_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _host_is_allowed(host_header: str) -> bool:
+    host = host_header.strip().lower()
+    if host.startswith("["):  # IPv6 literal, e.g. [::1]:8765
+        end = host.find("]")
+        if end == -1:
+            return False
+        hostname, rest = host[1:end], host[end + 1:]
+        if rest and not (rest.startswith(":") and rest[1:].isdigit()):
+            return False
+    else:
+        hostname, sep, port = host.partition(":")
+        if sep and not port.isdigit():
+            return False
+    return hostname in ALLOWED_HOSTNAMES
+
+
+@app.middleware("http")
+async def reject_non_loopback_host(request, call_next):
+    if not _host_is_allowed(request.headers.get("host", "")):
+        return PlainTextResponse(
+            "Invalid Host header. This bridge only answers loopback hostnames.",
+            status_code=400,
+        )
+    return await call_next(request)
+
 
 # Browser extensions have their own origin (moz-extension:// or
 # chrome-extension://). Allow those origins to call this loopback-only API;
