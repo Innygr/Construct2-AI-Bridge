@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from construct2_ai_bridge import server
 from construct2_ai_bridge.coordination import CoordinationError, CoordinationStore
 
-client = TestClient(server.app)
+client = TestClient(server.app, base_url="http://127.0.0.1:8765")
 
 
 def setup_function() -> None:
@@ -593,3 +593,22 @@ def test_project_write_obeys_agent_file_locks(tmp_path: Path) -> None:
         server._coordination.release_lock(project.name, "claude", lock["token"])
     finally:
         server._coordination = original_store
+
+
+
+def test_rejects_non_loopback_host_header() -> None:
+    for bad in (
+        "evil.example",
+        "evil.example:8765",
+        "127.0.0.1.evil.example",
+        "[::2]:8765",
+        "localhost:abc",
+    ):
+        response = client.get("/api/status", headers={"host": bad})
+        assert response.status_code == 400, bad
+
+
+def test_accepts_loopback_host_headers() -> None:
+    for good in ("127.0.0.1:8765", "localhost:8765", "localhost", "[::1]:8765"):
+        response = client.get("/api/status", headers={"host": good})
+        assert response.status_code == 200, good
