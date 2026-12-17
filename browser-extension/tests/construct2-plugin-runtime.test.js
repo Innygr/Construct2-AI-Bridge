@@ -125,7 +125,7 @@ test("Construct 2 Disconnect cancels browser AI requests and their polling timer
   const windowStub = {
     C2AIBridge: {
       normalizeBaseURL(value) {
-        return /^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(value) ? value : "";
+        return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(value) ? value : "";
       },
       safeJSON(value) {
         try { return JSON.parse(value); } catch { return null; }
