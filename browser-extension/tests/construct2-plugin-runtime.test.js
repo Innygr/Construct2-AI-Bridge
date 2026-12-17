@@ -103,3 +103,73 @@ test("Construct 2 SendToBrowserAI queues a tagged request and receives its brows
   assert.equal(Plugin.prototype.cnds.OnAIResponse.call(instance, "event-debug"), true);
   assert.equal(Plugin.prototype.cnds.OnAIResponse.call(instance, "other-tag"), false);
 });
+
+
+test("Construct 2 Disconnect cancels browser AI requests and their polling timers", () => {
+  const cancelled = [];
+  const clearedTimers = [];
+  const triggered = [];
+
+  class FakeXHR {
+    open(method, url) {
+      this.method = method;
+      this.url = url;
+    }
+    send() {
+      cancelled.push({ method: this.method, url: this.url });
+    }
+    setRequestHeader() {}
+    abort() {}
+  }
+
+  const windowStub = {
+    C2AIBridge: {
+      normalizeBaseURL(value) {
+        return /^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(value) ? value : "";
+      },
+      safeJSON(value) {
+        try { return JSON.parse(value); } catch { return null; }
+      }
+    },
+    setTimeout,
+    clearTimeout(timer) { clearedTimers.push(timer); }
+  };
+  const cr = {
+    plugins_: {},
+    equals_nocase(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
+  };
+  const sandbox = {
+    window: windowStub,
+    cr,
+    assert2(condition, message) { if (!condition) throw new Error(message); },
+    XMLHttpRequest: FakeXHR,
+    setTimeout,
+    clearTimeout,
+    Date,
+    JSON,
+    encodeURIComponent
+  };
+  vm.runInNewContext(runtimeSource, sandbox, { filename: runtimePath });
+
+  const Plugin = cr.plugins_.AIBridge;
+  const plugin = new Plugin({ trigger(condition) { triggered.push(condition); } });
+  const type = new Plugin.prototype.Type(plugin);
+  const instance = new Plugin.prototype.Instance(type);
+  instance.properties = [];
+  instance.connected = true;
+  instance._browserAIRequests = {
+    "AI-FIRST": { tag: "first", timer: 101 },
+    "AI-SECOND": { tag: "second", timer: 202 }
+  };
+
+  Plugin.prototype.acts.Disconnect.call(instance);
+
+  assert.equal(instance.connected, false);
+  assert.equal(Object.keys(instance._browserAIRequests).length, 0);
+  assert.deepEqual(clearedTimers, [101, 202]);
+  assert.deepEqual(cancelled, [
+    { method: "POST", url: "http://127.0.0.1:8765/api/ai/requests/AI-FIRST/cancel" },
+    { method: "POST", url: "http://127.0.0.1:8765/api/ai/requests/AI-SECOND/cancel" }
+  ]);
+  assert.ok(triggered.includes(Plugin.prototype.cnds.OnDisconnected));
+});
