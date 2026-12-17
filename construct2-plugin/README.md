@@ -32,6 +32,10 @@ The browser relay uses the normal signed-in provider website session. It does no
 
 The folder must contain `edittime.js`, `runtime.js`, `common.js`, and `PluginIcon.ico`.
 
+## Manual smoke test
+
+Follow [the SDK plugin smoke-test checklist](SMOKE-TEST.md) to verify actual Construct 2 editor discovery, preview behavior, browser-AI round trips, cancellation, and optional Ollama integration. Automated CI cannot replace these real-editor checks.
+
 ## Run the companion and browser connector
 
 Start the companion on the same computer:
