@@ -18,9 +18,13 @@ The browser relay uses the normal signed-in provider website session. It does no
 ## Install on Construct 2 under Wine
 
 1. Close Construct 2.
-2. Copy the complete `AI_Bridge` directory into:
+2. From this repository's `construct2-plugin` directory, run:
 
-   `~/.wine/drive_c/Program Files/Construct 2/exporters/html5/plugins/`
+   ```bash
+   ./install-wine.sh
+   ```
+
+   The installer detects the Wine user with existing Construct 2 roaming data and installs into `AppData/Roaming/Construct2/plugins/AI_Bridge`. It backs up an existing copy before replacing it. Set `WINEPREFIX=/path/to/prefix` if Construct 2 uses a non-default Wine prefix, or `WINE_USER=windows-user-folder` if the prefix contains multiple users.
 
 3. Reopen Construct 2.
 4. In the project, choose **Insert new object** and find **AI Bridge** under **Web**.
