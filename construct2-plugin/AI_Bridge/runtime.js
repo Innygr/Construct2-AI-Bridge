@@ -350,6 +350,7 @@ cr.plugins_.AIBridge = function(runtime)
 	Acts.prototype.Disconnect = function()
 	{
 		this.cancelRequests(false);
+		this.cancelBrowserAIRequests();
 		this.connected = false;
 		this._trigger(pluginProto.cnds.OnDisconnected);
 	};
